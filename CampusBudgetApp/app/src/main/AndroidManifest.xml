@@ -28,5 +28,11 @@
         <activity android:name=".HistoryActivity" android:exported="false" />
         <activity android:name=".AnalyticsActivity" android:exported="false" />
         <activity android:name=".SettingsActivity" android:exported="false" />
+
+        <!-- 帳務資料 Content Provider 匯出與讀取介面 -->
+        <provider
+            android:name=".provider.TransactionContentProvider"
+            android:authorities="com.example.campusbudgetapp.provider"
+            android:exported="true" />
     </application>
 </manifest>
