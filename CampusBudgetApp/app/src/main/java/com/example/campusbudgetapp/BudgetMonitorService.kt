@@ -19,16 +19,19 @@ class BudgetMonitorService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // 接收目前花費與每月預算（若沒傳入，預設先用 9800 / 12000 = 81.7% 方便測試）
-        val spent = intent?.getDoubleExtra(EXTRA_SPENT, 9800.0) ?: 9800.0
-        val budget = intent?.getDoubleExtra(EXTRA_BUDGET, 12000.0) ?: 12000.0
+        if (intent == null || !intent.hasExtra(EXTRA_SPENT) || !intent.hasExtra(EXTRA_BUDGET)) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+
+        val spent = intent.getDoubleExtra(EXTRA_SPENT, 0.0)
+        val budget = intent.getDoubleExtra(EXTRA_BUDGET, 0.0)
 
         if (budget > 0 && spent >= budget * 0.8) {
             val percent = (spent / budget * 100).toInt()
             sendBudgetAlert(percent, spent.toInt(), budget.toInt())
         }
 
-        // 執行完通知檢查後自動結束，節省資源
         stopSelf(startId)
         return START_NOT_STICKY
     }
@@ -36,7 +39,6 @@ class BudgetMonitorService : Service() {
     private fun sendBudgetAlert(percent: Int, spent: Int, budget: Int) {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
-        // Android 8.0 以上需要建立通知頻道
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
@@ -48,9 +50,11 @@ class BudgetMonitorService : Service() {
             manager.createNotificationChannel(channel)
         }
 
+        val title = if (percent >= 100) "預算提醒：已超支！" else "預算提醒：已達 $percent%！"
+
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_alert)
-            .setContentTitle("預算提醒：已達 $percent%！")
+            .setContentTitle(title)
             .setContentText("本月已支出 $$spent / 預算 $$budget，請留意開銷。")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)

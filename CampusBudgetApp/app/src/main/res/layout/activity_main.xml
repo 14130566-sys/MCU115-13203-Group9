@@ -109,15 +109,14 @@
                 android:background="#F1F5F9"
                 android:layout_marginBottom="16dp" />
 
-            <!-- 收支三欄明細 -->
+            <!-- 第一區：預算控制（目標預算 vs 總支出） -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
-                android:weightSum="3"
-                android:layout_marginBottom="16dp">
+                android:weightSum="2"
+                android:layout_marginBottom="12dp">
 
-                <!-- 本月預算 -->
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
@@ -137,13 +136,52 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="$15,000"
-                        android:textSize="16sp"
+                        android:textSize="17sp"
                         android:textStyle="bold"
                         android:textColor="#1E293B"
                         android:layout_marginTop="4dp" />
                 </LinearLayout>
 
-                <!-- 本月總收入 -->
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:gravity="center">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="本月總支出 📉"
+                        android:textSize="12sp"
+                        android:textColor="#64748B" />
+
+                    <TextView
+                        android:id="@+id/tvTotalExpense"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="-$0"
+                        android:textSize="17sp"
+                        android:textStyle="bold"
+                        android:textColor="#DC2626"
+                        android:layout_marginTop="4dp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="#E2E8F0"
+                android:layout_marginBottom="12dp" />
+
+            <!-- 第二區：收支現金流（獨立於預算之外） -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:weightSum="2"
+                android:layout_marginBottom="16dp">
+
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
@@ -169,7 +207,6 @@
                         android:layout_marginTop="4dp" />
                 </LinearLayout>
 
-                <!-- 本月總支出 -->
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
@@ -180,18 +217,18 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="本月總支出 📉"
+                        android:text="本月淨結餘（收-支）"
                         android:textSize="12sp"
                         android:textColor="#64748B" />
 
                     <TextView
-                        android:id="@+id/tvTotalExpense"
+                        android:id="@+id/tvNetBalance"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="-$0"
+                        android:text="+$0"
                         android:textSize="16sp"
                         android:textStyle="bold"
-                        android:textColor="#DC2626"
+                        android:textColor="#0D9488"
                         android:layout_marginTop="4dp" />
                 </LinearLayout>
             </LinearLayout>

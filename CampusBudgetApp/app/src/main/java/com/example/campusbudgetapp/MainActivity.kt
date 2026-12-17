@@ -3,6 +3,7 @@ package com.example.campusbudgetapp
 import android.animation.ObjectAnimator
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.view.animation.DecelerateInterpolator
 import android.widget.Button
@@ -26,10 +27,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvTotalBudget: TextView
     private lateinit var tvTotalIncome: TextView
     private lateinit var tvTotalExpense: TextView
+    private lateinit var tvNetBalance: TextView
     private lateinit var etBudgetInput: EditText
     private lateinit var btnSaveBudget: Button
 
     private lateinit var dbHelper: TransactionDbHelper
+    private var normalRemainingColor: Int = Color.BLACK
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -55,8 +58,12 @@ class MainActivity : AppCompatActivity() {
         tvTotalBudget = findViewById(R.id.tvTotalBudget)
         tvTotalIncome = findViewById(R.id.tvTotalIncome)
         tvTotalExpense = findViewById(R.id.tvTotalExpense)
+        tvNetBalance = findViewById(R.id.tvNetBalance)
         etBudgetInput = findViewById(R.id.etBudgetInput)
         btnSaveBudget = findViewById(R.id.btnSaveBudget)
+
+        // 記住 XML 裡原本的顏色，正常狀態時還原用
+        normalRemainingColor = tvRemainingBudget.currentTextColor
 
         val monthFormat = SimpleDateFormat("yyyy年MM月", Locale.getDefault())
         tvCurrentDate.text = monthFormat.format(Date())
@@ -67,31 +74,63 @@ class MainActivity : AppCompatActivity() {
         val monthlyBudget = sharedPref.getInt("monthly_budget", 15000)
 
         val currentYearMonth = SimpleDateFormat("yyyy-MM", Locale.getDefault()).format(Date())
-        val totalExpense = dbHelper.getTotalExpenseForMonth(currentYearMonth)
-        val totalIncome = dbHelper.getTotalIncomeForMonth(currentYearMonth)
+        val totalExpense = dbHelper.getTotalExpenseForMonth(currentYearMonth).toDouble()
+        val totalIncome = dbHelper.getTotalIncomeForMonth(currentYearMonth).toDouble()
 
-        val effectiveBudget = monthlyBudget + totalIncome
-        val remainingBudget = effectiveBudget - totalExpense
+        // 剩餘 = 預算 - 支出（收入不參與預算計算）
+        val remainingBudget = monthlyBudget - totalExpense
+
+        // 淨結餘 = 收入 - 支出（現金流，與預算分開顯示）
+        val netBalance = totalIncome - totalExpense
 
         tvTotalBudget.text = "$${String.format(Locale.getDefault(), "%,d", monthlyBudget)}"
         tvTotalIncome.text = "+$${String.format(Locale.getDefault(), "%,.0f", totalIncome)}"
         tvTotalExpense.text = "-$${String.format(Locale.getDefault(), "%,.0f", totalExpense)}"
-        tvRemainingBudget.text = "剩餘可用：$${String.format(Locale.getDefault(), "%,.0f", remainingBudget)}"
 
-        val usedRatio = if (effectiveBudget > 0) (totalExpense / effectiveBudget) else 0.0
-        val usedPercentage = (usedRatio * 100).toInt().coerceIn(0, 100)
-        val remainingPercentage = 100 - usedPercentage
+        if (netBalance >= 0) {
+            tvNetBalance.text = "+$${String.format(Locale.getDefault(), "%,.0f", netBalance)}"
+            tvNetBalance.setTextColor(Color.parseColor("#0D9488"))
+        } else {
+            tvNetBalance.text = "-$${String.format(Locale.getDefault(), "%,.0f", -netBalance)}"
+            tvNetBalance.setTextColor(Color.parseColor("#DC2626"))
+        }
+
+        // 狀況一：尚未設定預算（避免除以 0）
+        if (monthlyBudget <= 0) {
+            tvRemainingBudget.text = "請先設定本月預算"
+            tvRemainingBudget.setTextColor(Color.GRAY)
+            tvProgressDetails.text = "預算已使用：--"
+            tvProgressPercentage.text = ""
+            animateProgressBar(0)
+            return
+        }
+
+        val usedPercentage = (totalExpense / monthlyBudget * 100).toInt()
+        val isOverBudget = totalExpense > monthlyBudget
+
+        if (isOverBudget) {
+            // 狀況二：超支
+            tvRemainingBudget.text =
+                "已超支：$${String.format(Locale.getDefault(), "%,.0f", -remainingBudget)}"
+            tvRemainingBudget.setTextColor(Color.RED)
+            tvProgressPercentage.text = "已超支"
+        } else {
+            // 狀況三：正常
+            tvRemainingBudget.text =
+                "剩餘可用：$${String.format(Locale.getDefault(), "%,.0f", remainingBudget)}"
+            tvRemainingBudget.setTextColor(normalRemainingColor)
+            tvProgressPercentage.text = "剩餘 ${100 - usedPercentage}%"
+        }
 
         tvProgressDetails.text = "預算已使用：$usedPercentage%"
-        tvProgressPercentage.text = "剩餘 $remainingPercentage%"
 
-        // 剩餘預算進度條動畫
-        animateProgressBar(usedPercentage)
+        // 進度條最多 100%
+        animateProgressBar(usedPercentage.coerceIn(0, 100))
     }
 
     private fun animateProgressBar(targetProgress: Int) {
         val animator = ObjectAnimator.ofInt(pbBudgetProgress, "progress", 0, targetProgress)
-        animator.duration = 800 // 動畫持續 800 ms
+        animator.duration = 800
         animator.interpolator = DecelerateInterpolator()
         animator.start()
     }
