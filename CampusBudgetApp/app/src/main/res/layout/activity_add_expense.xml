@@ -129,14 +129,16 @@
                 android:textSize="14sp"
                 android:textStyle="bold"
                 android:textColor="#475569"
-                android:layout_marginBottom="8dp" />
+                android:layout_marginBottom="8dp"
+                android:visibility="gone" />
 
             <Spinner
                 android:id="@+id/spCurrency"
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
                 android:background="@android:drawable/btn_dropdown"
-                android:layout_marginBottom="16dp" />
+                android:layout_marginBottom="16dp"
+                android:visibility="gone" />
 
             <!-- 5. 日期選擇 -->
             <TextView
