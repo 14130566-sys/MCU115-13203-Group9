@@ -1,12 +1,15 @@
 package com.example.campusbudgetapp
 
+import android.Manifest
+import android.R
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
-import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.IBinder
+import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 
 class BudgetMonitorService : Service() {
@@ -37,8 +40,20 @@ class BudgetMonitorService : Service() {
     }
 
     private fun sendBudgetAlert(percent: Int, spent: Int, budget: Int) {
-        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        // Android 13 (API level 33)+ 必須有 POST_NOTIFICATIONS 執行時權限
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ActivityCompat.checkSelfPermission(
+                    this,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                return
+            }
+        }
 
+        val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+
+        // 建立 NotificationChannel (Android 8.0 / API 26+)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
@@ -53,7 +68,7 @@ class BudgetMonitorService : Service() {
         val title = if (percent >= 100) "預算提醒：已超支！" else "預算提醒：已達 $percent%！"
 
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setSmallIcon(R.drawable.ic_dialog_alert)
             .setContentTitle(title)
             .setContentText("本月已支出 $$spent / 預算 $$budget，請留意開銷。")
             .setPriority(NotificationCompat.PRIORITY_HIGH)

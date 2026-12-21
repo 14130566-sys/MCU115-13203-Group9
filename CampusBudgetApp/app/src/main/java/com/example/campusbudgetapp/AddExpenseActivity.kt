@@ -2,6 +2,8 @@ package com.example.campusbudgetapp
 
 import android.app.DatePickerDialog
 import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.widget.ArrayAdapter
 import android.widget.Button
@@ -157,6 +159,22 @@ class AddExpenseActivity : AppCompatActivity() {
         if (insertedUri != null) {
             val typeName = if (type == TransactionDbHelper.TYPE_EXPENSE) "支出" else "收入"
             Toast.makeText(this, "[$typeName] 紀錄已成功新增！", Toast.LENGTH_SHORT).show()
+
+            // 新增支出紀錄後，發送 Intent 啟動 Background Service 檢查預算使用率
+            if (type == TransactionDbHelper.TYPE_EXPENSE) {
+                val sharedPref = getSharedPreferences("BudgetPrefs", MODE_PRIVATE)
+                val monthlyBudget = sharedPref.getInt("monthly_budget", 15000).toDouble()
+                val currentYearMonth = SimpleDateFormat("yyyy-MM", Locale.getDefault()).format(Date())
+                val dbHelper = TransactionDbHelper.getInstance(this)
+                val totalExpense = dbHelper.getTotalExpenseForMonth(currentYearMonth)
+
+                val serviceIntent = Intent(this, BudgetMonitorService::class.java).apply {
+                    putExtra(BudgetMonitorService.EXTRA_SPENT, totalExpense)
+                    putExtra(BudgetMonitorService.EXTRA_BUDGET, monthlyBudget)
+                }
+                startService(serviceIntent)
+            }
+
             finish()
         } else {
             Toast.makeText(this, "新增紀錄失敗，請重試", Toast.LENGTH_SHORT).show()

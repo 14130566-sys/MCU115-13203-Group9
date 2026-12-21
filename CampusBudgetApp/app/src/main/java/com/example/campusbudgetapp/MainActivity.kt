@@ -1,9 +1,12 @@
 package com.example.campusbudgetapp
 
+import android.Manifest
 import android.animation.ObjectAnimator
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.view.animation.DecelerateInterpolator
 import android.widget.Button
@@ -12,6 +15,8 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import com.example.campusbudgetapp.db.TransactionDbHelper
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -34,6 +39,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var dbHelper: TransactionDbHelper
     private var normalRemainingColor: Int = Color.BLACK
 
+    private val notificationPermissionRequestCode = 101
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -42,11 +49,29 @@ class MainActivity : AppCompatActivity() {
 
         initViews()
         setupListeners()
+        checkNotificationPermission()
     }
 
     override fun onResume() {
         super.onResume()
         updateDashboardData()
+    }
+
+    private fun checkNotificationPermission() {
+        // 在 Android 13 (API level 33)+ 主動向使用者動態請求 POST_NOTIFICATIONS 權限
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(
+                    this,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                ActivityCompat.requestPermissions(
+                    this,
+                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                    notificationPermissionRequestCode
+                )
+            }
+        }
     }
 
     private fun initViews() {
@@ -70,12 +95,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateDashboardData() {
-        val sharedPref = getSharedPreferences("BudgetPrefs", Context.MODE_PRIVATE)
+        val sharedPref = getSharedPreferences("BudgetPrefs", MODE_PRIVATE)
         val monthlyBudget = sharedPref.getInt("monthly_budget", 15000)
 
         val currentYearMonth = SimpleDateFormat("yyyy-MM", Locale.getDefault()).format(Date())
-        val totalExpense = dbHelper.getTotalExpenseForMonth(currentYearMonth).toDouble()
-        val totalIncome = dbHelper.getTotalIncomeForMonth(currentYearMonth).toDouble()
+        val totalExpense = dbHelper.getTotalExpenseForMonth(currentYearMonth)
+        val totalIncome = dbHelper.getTotalIncomeForMonth(currentYearMonth)
 
         // 剩餘 = 預算 - 支出（收入不參與預算計算）
         val remainingBudget = monthlyBudget - totalExpense
@@ -93,6 +118,15 @@ class MainActivity : AppCompatActivity() {
         } else {
             tvNetBalance.text = "-$${String.format(Locale.getDefault(), "%,.0f", -netBalance)}"
             tvNetBalance.setTextColor(Color.parseColor("#DC2626"))
+        }
+
+        // 啟動 Background Service 檢查預算使用狀況（若已達 80% 以上則觸發通知）
+        if (monthlyBudget > 0) {
+            val serviceIntent = Intent(this, BudgetMonitorService::class.java).apply {
+                putExtra(BudgetMonitorService.EXTRA_SPENT, totalExpense)
+                putExtra(BudgetMonitorService.EXTRA_BUDGET, monthlyBudget.toDouble())
+            }
+            startService(serviceIntent)
         }
 
         // 狀況一：尚未設定預算（避免除以 0）
@@ -145,7 +179,7 @@ class MainActivity : AppCompatActivity() {
                 if (newBudget == null || newBudget < 0) {
                     Toast.makeText(this, "請輸入有效的預算金額", Toast.LENGTH_SHORT).show()
                 } else {
-                    val sharedPref = getSharedPreferences("BudgetPrefs", Context.MODE_PRIVATE)
+                    val sharedPref = getSharedPreferences("BudgetPrefs", MODE_PRIVATE)
                     sharedPref.edit().putInt("monthly_budget", newBudget).apply()
                     etBudgetInput.text.clear()
                     Toast.makeText(this, "本月預算已成功更新為 $$newBudget", Toast.LENGTH_SHORT).show()
